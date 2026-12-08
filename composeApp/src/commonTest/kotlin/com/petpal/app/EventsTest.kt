@@ -15,15 +15,6 @@ class EventsTest {
         assertEquals(BattleStats.maxHp(boss.copy(bonusHp = 0)) + 50, BattleStats.maxHp(boss))
     }
 
-    @Test fun monthlyOnlyOnTheLastDay() {
-        assertTrue(Events.monthlyOpen(LocalDate(2026, 11, 30)))
-        assertTrue(Events.monthlyOpen(LocalDate(2026, 12, 31)))
-        assertTrue(Events.monthlyOpen(LocalDate(2028, 2, 29)))
-        assertFalse(Events.monthlyOpen(LocalDate(2026, 12, 1)))
-        assertFalse(Events.monthlyOpen(LocalDate(2026, 11, 29)))
-        assertEquals("monthly:2026-11", Events.monthlyKey(LocalDate(2026, 11, 30)))
-    }
-
     @Test fun bossClosesInDecember() {
         assertTrue(Events.bossOpen(LocalDate(2026, 11, 30)))
         assertFalse(Events.bossOpen(LocalDate(2026, 12, 1)))

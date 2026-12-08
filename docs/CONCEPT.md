@@ -1,6 +1,6 @@
 # Concept
 
-PetPal is an offline habit pet. You raise one pixel pet, and it only grows from things the phone can check: steps counted by the hardware sensor, and battles. There's no account, no server, and no internet needed to play (the app only goes online to check GitHub for updates). Battles run over Bluetooth or a phone hotspot.
+PetPal is an offline habit pet. You raise one pixel pet, and it only grows from things the phone can check: steps counted by the hardware sensor, and battles. There's no account, no server, and no internet needed to play (the app only goes online to check GitHub for updates). Battles run over a phone hotspot or shared Wi-Fi.
 
 ## Your pet
 
@@ -82,7 +82,6 @@ Any seat without a person gets a **CPU**: a random species at the matching level
 
 ### Links
 
-- **Bluetooth:** one phone hosts, the other joins.
 - **Hotspot / Wi-Fi:** the host phone turns on its hotspot (or both join the same Wi-Fi). The guest finds the host automatically.
 
 The host phone runs the simulation and streams the state to the guest. Both phones must run the same PetPal version.

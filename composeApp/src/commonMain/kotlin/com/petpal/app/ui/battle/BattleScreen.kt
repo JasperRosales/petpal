@@ -70,9 +70,6 @@ fun BattleScreen(vm: BattleViewModel = koinViewModel()) {
         BattleScreenMode.ROOM -> s.room?.let { Room(it, s.link, vm) }
             ?: Waiting("Opening the room...", hostHint(s.link), vm::leave)
         BattleScreenMode.FIGHT -> s.fight?.let { Fight(it, vm) }
-        BattleScreenMode.MATCHMAKING -> Waiting("Finding an opponent online...",
-            "Ranked 1v1 against a random player. If nobody shows up within 25s, a Lv ${CpuOpponent.ONLINE_BOT_LEVEL} bot with double HP fights you instead (unranked).", vm::leave)
-        BattleScreenMode.LEADERBOARD -> LeaderboardScreen(s, vm)
     }
 }
 
@@ -88,15 +85,13 @@ private fun Lobby(vm: BattleViewModel, message: String?, format: BattleFormat) {
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         Text("Battle", style = MaterialTheme.typography.headlineMedium)
-        Text(
-            "Fight a friend nearby with no internet, or a random player online. Pets roam on their own. Time your moves for when they're in range. Dealing and taking hits charges your energy bar; a full bar unleashes your unique (slot 5).",
+        Text("Fight a friend nearby with no internet. Pets roam on their own. Time your moves for when they're in range. Dealing and taking hits charges your energy bar; a full bar unleashes your unique (slot 5).",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         message?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         val bossOpen by vm.bossOpen.collectAsStateWithLifecycle()
         if (bossOpen) BossCard(vm)
-        if (vm.hasOnline) OnlineCard(vm)
         FormatPicker(format, vm::setFormat)
         LinkKind.entries.forEach { kind -> LinkCard(kind, vm) }
         NeuButton(outlined = true,
@@ -111,7 +106,7 @@ private fun Lobby(vm: BattleViewModel, message: String?, format: BattleFormat) {
             modifier = Modifier.fillMaxWidth(),
         )
         Text(
-            "Online battles: win +45 XP, draw +25, loss +15 (first 3 per day). CPU: win +28. Stronger pets come from walking.",
+            "Linked battles: win +45 XP, draw +25, loss +15 (first 3 per day). CPU: win +28. Stronger pets come from walking.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -265,80 +260,6 @@ private fun LinkCard(kind: LinkKind, vm: BattleViewModel) {
             }
         }
     }
-}
-
-@Composable
-private fun OnlineCard(vm: BattleViewModel) {
-    val surface = MaterialTheme.colorScheme.surfaceVariant
-    PixelCard(containerColor = surface) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Sharp.Public, null)
-                Spacer(Modifier.width(10.dp))
-                Text("Online ranked", style = MaterialTheme.typography.titleMedium)
-            }
-            Text("1v1 against a random player. Wins raise your rating; the top 10 make the leaderboard. On the last day of every month, #1 gets a free pet.",
-                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                NeuButton(outlined = true, onClick = vm::findOnline, text = "Find match", icon = Icons.Sharp.TravelExplore,
-                    filled = true, surface = surface, modifier = Modifier.weight(1f))
-                NeuButton(outlined = true, onClick = vm::showLeaderboard, text = "Top 10", icon = Icons.Sharp.Leaderboard,
-                    surface = surface, modifier = Modifier.weight(1f))
-            }
-        }
-    }
-}
-
-@Composable
-private fun LeaderboardScreen(s: BattleUiState, vm: BattleViewModel) {
-    Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Text("Leaderboard", style = MaterialTheme.typography.headlineMedium)
-        val board = s.board
-        when {
-            s.boardError != null -> Text(s.boardError, color = MaterialTheme.colorScheme.error)
-            board == null -> Row(verticalAlignment = Alignment.CenterVertically) {
-                CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-                Spacer(Modifier.width(10.dp))
-                Text("Loading (the server may take a minute to wake up)...", style = MaterialTheme.typography.bodyMedium)
-            }
-            board.top.isEmpty() -> Text("No ranked matches yet. Be the first!")
-            else -> board.top.forEach { RankRow(it, highlight = it.rank == board.me?.rank) }
-        }
-        board?.me?.let { me ->
-            Spacer(Modifier.height(8.dp))
-            Text("You", style = MaterialTheme.typography.titleMedium)
-            if (me.rank == 0) Text("Rating ${me.rating}. Finish a ranked match to get a place.",
-                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            else RankRow(me, highlight = true)
-        }
-        Spacer(Modifier.height(8.dp))
-        NeuButton(outlined = true, onClick = vm::findOnline, text = "Find match", icon = Icons.Sharp.TravelExplore, filled = true,
-            modifier = Modifier.fillMaxWidth())
-        NeuButton(outlined = true, onClick = vm::leave, text = "Back", icon = Icons.Sharp.Close, modifier = Modifier.fillMaxWidth())
-    }
-}
-
-@Composable
-private fun RankRow(e: com.petpal.app.domain.platform.RankEntry, highlight: Boolean) {
-    val medal = when (e.rank) { 1 -> Color(0xFFFFC107); 2 -> Color(0xFFB0BEC5); 3 -> Color(0xFFCD7F32); else -> null }
-    ListItem(
-        leadingContent = {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("#${e.rank}", style = MaterialTheme.typography.titleMedium, color = medal ?: MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.width(40.dp))
-                if (e.species != null && e.stage != null) PetSprite(e.stage, Mood.HAPPY, e.species, size = 40.dp)
-            }
-        },
-        headlineContent = { Text(e.name) },
-        supportingContent = { Text("${e.wins}W ${e.losses}L" + if (e.draws > 0) " ${e.draws}D" else "") },
-        trailingContent = { Text("${e.rating}", style = MaterialTheme.typography.titleMedium) },
-        colors = if (highlight) ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.primaryContainer)
-            else ListItemDefaults.colors(),
-        modifier = Modifier.clip(MaterialTheme.shapes.medium),
-    )
 }
 
 @Composable

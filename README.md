@@ -2,7 +2,7 @@
 
 # PetPal
 
-An offline-first habit pet app for Android. Raise a pixel pet that grows from your real steps, and battle friends nearby over Bluetooth or a phone hotspot. No account, and no internet needed to play.
+An offline-first habit pet app for Android. Raise a pixel pet that grows from your real steps, and battle friends nearby over a phone hotspot or shared Wi-Fi. No account, and no internet needed to play.
 
 ## Docs
 
@@ -25,7 +25,7 @@ An offline-first habit pet app for Android. Raise a pixel pet that grows from yo
 ```
 composeApp/src/
   commonMain/  shared code: domain (battle engine, moves, pet logic), data (Room), ui (Compose)
-  androidMain/ step sensor, Bluetooth / LAN battle links, MainActivity
+  androidMain/ step sensor, LAN battle link (hotspot / Wi-Fi), MainActivity
   commonTest/  game logic tests
   androidUnitTest/ DocsGenerator (rebuilds docs/MOVES.md and docs/PETS.md)
 ```

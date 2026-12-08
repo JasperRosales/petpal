@@ -119,15 +119,6 @@ class RaidTest {
     }
 }
 
-class OnlineBotTest {
-    @Test fun onlineBotIsLv50WithDoubleHp() {
-        val bot = CpuOpponent.onlineBot(Random(7))
-        assertEquals(50, bot.level)
-        assertEquals(Stage.ADULT, bot.stage)
-        assertEquals(BattleStats.maxHp(bot.copy(maxHpOverride = 0)) * 2, BattleStats.maxHp(bot))
-    }
-}
-
 class RaiseDeadTest {
     @Test fun skeletonsRaiseABuriedSkeleton() {
         val raider = FighterInfo("Up", com.petpal.app.domain.model.Species.PUP, Stage.TEEN, 40)

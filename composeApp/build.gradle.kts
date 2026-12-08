@@ -47,7 +47,6 @@ kotlin {
             implementation(libs.androidx.activity.compose)
             implementation(libs.koin.android)
             implementation(libs.kotlinx.coroutines.android)
-            implementation(libs.okhttp)
         }
         commonTest.dependencies {
             implementation(kotlin("test"))

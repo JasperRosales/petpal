@@ -34,22 +34,11 @@ data class PetsState(
     val pets: List<Pet> = emptyList(),
     val activeId: Long? = null,
     val lifetimeSteps: Long = 0,
-    /** It's the last day of the month, you're #1 on the leaderboard, and this month's free pet hasn't been claimed. */
-    val monthlyGift: Boolean = false,
 )
 
 class PetsViewModel(private val repo: PetRepository, private val rewards: RewardRepository) : ViewModel() {
-    /** Leaderboard #1 check, only made on the last day of the month. */
-    private val champion = flow {
-        emit(false)
-        if (Events.monthlyOpen(rewards.today())) emit(rewards.isChampion())
-    }
-
-    val state = combine(repo.pets, repo.pet, repo.lifetimeSteps, rewards.claimed, champion) { pets, active, lifetime, claimed, champ ->
-        val today = rewards.today()
-        PetsState(pets, active.id, lifetime,
-            monthlyGift = champ && Events.monthlyOpen(today) && Events.monthlyKey(today) !in claimed &&
-                pets.size < Species.entries.size)
+    val state = combine(repo.pets, repo.pet, repo.lifetimeSteps, rewards.claimed) { pets, active, lifetime, claimed ->
+        PetsState(pets, active.id, lifetime)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), PetsState())
 
     fun switchTo(id: Long) = viewModelScope.launch { repo.switchPet(id) }
@@ -58,8 +47,6 @@ class PetsViewModel(private val repo: PetRepository, private val rewards: Reward
     fun unlock(kind: UnlockKind, species: Species?, onDone: (Species?) -> Unit) = viewModelScope.launch {
         onDone(repo.unlockPet(kind, species))
     }
-
-    fun claimMonthly(onDone: (Species?) -> Unit) = viewModelScope.launch { onDone(rewards.claimMonthly()) }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -84,19 +71,6 @@ fun PetsScreen(snackbar: SnackbarHostState, vm: PetsViewModel = koinViewModel())
             Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            if (state.monthlyGift) PixelCard(
-                Modifier.fillMaxWidth(),
-                containerColor = MaterialTheme.colorScheme.tertiaryContainer,
-            ) {
-                Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text("Champion's gift", style = MaterialTheme.typography.titleSmall)
-                        Text("You're #1 on the leaderboard! Claim a free random pet, today only.",
-                            style = MaterialTheme.typography.bodySmall)
-                    }
-                    FilledTonalButton(onClick = { vm.claimMonthly(onUnlocked) }) { Text("Claim") }
-                }
-            }
             UnlockCard(state, onRandom = { vm.unlock(UnlockKind.RANDOM, null, onUnlocked) }, onChoose = { choosing = true })
 
             Text("Your pets (${state.pets.size}/${Species.entries.size})", style = MaterialTheme.typography.titleSmall)

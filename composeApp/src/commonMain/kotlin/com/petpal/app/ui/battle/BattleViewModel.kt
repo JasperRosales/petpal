@@ -17,7 +17,7 @@ import kotlin.random.Random
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.TimeSource
 
-enum class BattleScreenMode { LOBBY, HOSTING, SEARCHING, CONNECTING, ROOM, FIGHT, MATCHMAKING, LEADERBOARD }
+enum class BattleScreenMode { LOBBY, HOSTING, SEARCHING, CONNECTING, ROOM, FIGHT }
 
 /** Most people in one room (host included). */
 const val MAX_PLAYERS = 6
@@ -80,15 +80,11 @@ data class BattleUiState(
     val fight: FightState? = null,
     val format: BattleFormat = BattleFormat.SOLO,
     val room: RoomUi? = null,
-    /** Online leaderboard screen: null while loading. */
-    val board: Leaderboard? = null,
-    val boardError: String? = null,
 )
 
 class BattleViewModel(
     private val links: BattleLinks,
     private val petRepository: PetRepository,
-    private val online: OnlineService? = null,
     private val rewards: RewardRepository? = null,
 ) : ViewModel() {
     /** The limited-time boss is open and not beaten yet. */
@@ -348,50 +344,6 @@ class BattleViewModel(
         runGuest(setup, c)
     }
 
-    val hasOnline get() = online != null
-
-    /** Ranked 1v1 against a random player online. The first one waiting hosts the battle. */
-    fun findOnline(): Unit = start {
-        val service = online ?: error("Online play isn't available")
-        again = ::findOnline
-        _state.value = BattleUiState(mode = BattleScreenMode.MATCHMAKING, format = BattleFormat.SOLO)
-        val me = myInfo()
-        // Nobody else queueing: a Lv 50 bot with twice the HP steps in (unranked, CPU rewards).
-        val match = withTimeoutOrNull(ONLINE_WAIT_MS) { service.findMatch(me) }
-        if (match == null) {
-            _state.update { it.copy(mode = BattleScreenMode.CONNECTING, message = "a Lv ${CpuOpponent.ONLINE_BOT_LEVEL} bot (no players online)") }
-            delay(1200)
-            return@start runHost(listOf(me, CpuOpponent.onlineBot()), remotes = emptyMap(), terrain = nextTerrain())
-        }
-        val c = match.conn
-        conns += c
-        _state.update { it.copy(mode = BattleScreenMode.CONNECTING, message = "${match.opponent} (online)") }
-        val rival = handshake(c, me)
-        if (match.host) {
-            val infos = listOf(me, rival)
-            val terrain = nextTerrain()
-            c.send(Protocol.setup(1, infos, terrain, setOf(0, 1)))
-            runHost(infos, mapOf(1 to c), terrain, ranked = true)
-        } else {
-            val setup = c.incoming.map { Protocol.parse(it) }.filterIsInstance<Protocol.Setup>().firstOrNull()
-                ?: error("${match.opponent} left")
-            runGuest(setup, c, ranked = true)
-        }
-    }
-
-    fun showLeaderboard() {
-        stop()
-        _state.value = BattleUiState(mode = BattleScreenMode.LEADERBOARD, format = format)
-        val service = online ?: return
-        job = viewModelScope.launch {
-            val board = runCatching { service.leaderboard() }
-            _state.update {
-                if (it.mode != BattleScreenMode.LEADERBOARD) it
-                else it.copy(board = board.getOrNull(), boardError = board.exceptionOrNull()?.let { e -> "Couldn't load: ${e.message ?: "no connection"}" })
-            }
-        }
-    }
-
     fun use(move: Move) = sendMove(move)
     fun evade() = sendMove(null)
 
@@ -432,7 +384,6 @@ class BattleViewModel(
     private suspend fun runHost(
         infos: List<FighterInfo>, remotes: Map<Int, BattleConnection>, terrain: Terrain,
         teams: List<Int> = BattleEngine.defaultTeams(infos.size),
-        ranked: Boolean = false,
     ) = coroutineScope {
         val engine = BattleEngine(infos, terrain = terrain, teamIds = teams)
         val rng = Random.Default
@@ -513,7 +464,6 @@ class BattleViewModel(
         finish(0, engine.snapshot(clock.elapsedNow().inWholeMilliseconds), practice)
         if (remotes.isNotEmpty()) delay(1500) // let the final state reach the guests
         outboxes.values.forEach { it.stop() }
-        if (ranked) showRating()
     }
 
     /**
@@ -619,7 +569,7 @@ class BattleViewModel(
         if (remotes.isNotEmpty()) delay(1500) // let the final message reach the guests
     }
 
-    private suspend fun runGuest(setup: Protocol.Setup, c: BattleConnection, ranked: Boolean = false) {
+    private suspend fun runGuest(setup: Protocol.Setup, c: BattleConnection) {
         var infos = setup.infos
         var teams = setup.teams
         var terrain = setup.terrain
@@ -671,17 +621,7 @@ class BattleViewModel(
                 else -> Unit
             }
         }
-        if (!done && last?.ended != true) endEarly(if (ranked) "Opponent left the battle" else "Host left the battle")
-        if (ranked) showRating()
-    }
-
-    /** Adds your new rating and place to the result line (the server scores the match as it ends). */
-    private suspend fun showRating() {
-        val service = online ?: return
-        delay(500)
-        val me = runCatching { service.leaderboard().me }.getOrNull() ?: return
-        val place = if (me.rank > 0) "  #${me.rank}" else ""
-        _state.update { s -> s.copy(fight = s.fight?.copy(result = s.fight.result?.let { "$it\nRating ${me.rating}$place" })) }
+        if (!done && last?.ended != true) endEarly("Host left the battle")
     }
 
     private fun push(snap: BattleSnapshot?, events: List<String>) = _state.update { s ->
@@ -739,8 +679,6 @@ class BattleViewModel(
 }
 
 private const val TICK_MS = 50L
-/** How long online matchmaking waits for a real player before a bot steps in. */
-private const val ONLINE_WAIT_MS = 25_000L
 
 /** Latest-state-wins sender: events are kept, but only the newest state is written; one flush per batch. */
 private class Outbox(private val c: BattleConnection) {

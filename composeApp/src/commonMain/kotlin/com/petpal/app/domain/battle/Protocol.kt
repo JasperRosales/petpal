@@ -4,7 +4,7 @@ import com.petpal.app.domain.model.Species
 import com.petpal.app.domain.model.Stage
 import kotlin.math.roundToInt
 
-/** Line-based wire format shared by the Wi-Fi and online links. */
+/** Line-based wire format for the Wi-Fi / hotspot link. */
 object Protocol {
     const val VERSION = 23
 
